@@ -675,7 +675,7 @@ async function savePendingChannelsVideos(productId) {
     const name = platSelect.value;
     const price = priceInput.value.trim();
     const url = urlInput.value.trim();
-    if (!name || !price || !url) continue;
+    if (!name || !url) continue;
     const pf = PLATFORMS.find(p => p.name === name);
     await upsertPurchaseChannel({
       product_id: productId,
@@ -683,7 +683,7 @@ async function savePendingChannelsVideos(productId) {
       channel_icon: pf?.icon || '🛒',
       channel_price: price,
       channel_url: url,
-      sort_order: i + 1,
+      display_order: i + 1,
     });
   }
 
@@ -711,6 +711,7 @@ async function savePendingChannelsVideos(productId) {
 // ---- Predefined Platforms ----
 const PLATFORMS = [
   { name: 'Amazon',        icon: '🅰',  color: '#FF9900', domain: 'amazon.com' },
+  { name: 'Temu',          icon: '🛍',  color: '#FF6A00', domain: 'temu.com' },
   { name: 'Walmart',       icon: '🅆',  color: '#0071DC', domain: 'walmart.com' },
   { name: 'Home Depot',    icon: '🄷',  color: '#F96302', domain: 'homedepot.com' },
   { name: 'Wayfair',       icon: 'Ⓦ',  color: '#7F187F', domain: 'wayfair.com' },
@@ -764,7 +765,7 @@ function renderChannelList() {
           ${platformOptionHtml(ch.channel_name)}
         </select>
       </div>
-      <input class="ch-price" value="${escapeHtml(ch.channel_price || '')}" id="chPrice${i}" placeholder="价格: $49.99">
+      <input class="ch-price" value="${escapeHtml(ch.channel_price || '')}" id="chPrice${i}" placeholder="价格（选填）">
       <input class="ch-url" value="${escapeHtml(ch.channel_url || '')}" id="chUrl${i}" placeholder="购买链接: https://...">
       <input class="ch-order" type="number" value="${ch.display_order || i+1}" id="chOrder${i}" placeholder="排序" min="0">
       <button type="button" class="btn-ch-save" onclick="saveChannelRow(${i}, ${ch.id})">💾 保存</button>
@@ -824,8 +825,8 @@ async function saveChannelRow(idx, channelId) {
     is_active: true
   };
 
-  if (!ch.channel_price || !ch.channel_url) {
-    alert('价格和链接不能为空');
+  if (!ch.channel_url) {
+    alert('链接不能为空');
     return;
   }
 

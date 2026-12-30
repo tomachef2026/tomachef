@@ -158,7 +158,7 @@
     <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px;margin-bottom:20px;">
       <div>
         <h5 style="margin:0;font-weight:700;">Purchase Channels Management</h5>
-        <p style="margin:4px 0 0;font-size:0.82rem;color:#94a3b8;">管理产品在各线上销售平台的购买链接和价格（Amazon、Walmart、TikTok Shop 等）</p>
+        <p style="margin:4px 0 0;font-size:0.82rem;color:#94a3b8;">选择「美国店铺首页」可添加店铺入口。商品链接请按款式和颜色分别设置，官网价格以平台为准。</p>
       </div>
       <button class="btn btn-primary" onclick="openAddModal()">＋ 添加渠道</button>
     </div>
@@ -226,8 +226,8 @@
           </select>
         </div>
         <div class="col">
-          <label class="form-label">价格 *</label>
-          <input class="form-control" id="chPrice" placeholder="$49.99" required>
+          <label class="form-label">价格（选填）</label>
+          <input class="form-control" id="chPrice" placeholder="以平台为准">
         </div>
       </div>
       <div class="row">
@@ -264,6 +264,7 @@
 // ---- Predefined Platforms ----
 const PLATFORMS = [
   { name: 'Amazon',        icon: '🅰',  color: '#FF9900', domain: 'amazon.com' },
+  { name: 'Temu',          icon: '🛍',  color: '#FF6A00', domain: 'temu.com' },
   { name: 'Walmart',       icon: '🅆',  color: '#0071DC', domain: 'walmart.com' },
   { name: 'Home Depot',    icon: '🄷',  color: '#F96302', domain: 'homedepot.com' },
   { name: 'Wayfair',       icon: 'Ⓦ',  color: '#7F187F', domain: 'wayfair.com' },
@@ -337,6 +338,18 @@ function copySql() {
   navigator.clipboard.writeText(SQL).then(() => showToast('SQL 已复制到剪贴板'));
 }
 
+const variantProducts = [
+ ['store:us','美国店铺首页','store'],
+ ['small:pink','3 L 迷你空气炸锅 · 樱花粉','airfryer'],
+ ['small:black','3 L 迷你空气炸锅 · 黑色','airfryer'],
+ ['small:blue','3 L 迷你空气炸锅 · 浅蓝色','airfryer'],
+ ['afd:black','6 L 可视空气炸锅 · 黑色数显','airfryer'],
+ ['afd:white','6 L 可视空气炸锅 · 白色双旋钮','airfryer'],
+ ['mill','海盐胡椒研磨套装','mills'],
+ ['ec','八枚装煮蛋器','egg']
+].map(([id,name,category])=>({id,name,category}))
+const shopCategories={store:'店铺',airfryer:'空气炸锅',airfryeroven:'空气炸烤箱',toaster:'吐司机',egg:'煮蛋器',mills:'研磨器'}
+const shopProducts=()=>[...variantProducts,...products]
 async function loadData() {
   initSupabase();
   const session = await requireAuth();
@@ -355,16 +368,16 @@ async function loadData() {
 
   // Populate product filter dropdown
   const select = document.getElementById('filterProduct');
-  const catLabels = { airfryer: 'Air Fryer', airfryeroven: 'Air Fryer Oven', toaster: 'Toaster' };
+  const catLabels = shopCategories;
   const cats = {};
-  products.forEach(p => {
+  shopProducts().forEach(p => {
     if (!cats[p.category]) { cats[p.category] = []; }
     cats[p.category].push(p);
   });
   let opts = '<option value="">全部产品</option>';
   Object.entries(cats).forEach(([catKey, catProds]) => {
     opts += `<optgroup label="${catLabels[catKey] || catKey}">`;
-    catProds.forEach(p => { opts += `<option value="${p.id}">#${p.id} ${p.name}</option>`; });
+    catProds.forEach(p => { opts += `<option value="${p.id}">${escapeHtml(p.name)}</option>`; });
     opts += '</optgroup>';
   });
   select.innerHTML = opts;
@@ -383,21 +396,21 @@ async function refreshChannels() {
   if (typeof fetchAllChannelsAdmin === 'function') {
     try {
       const data = await fetchAllChannelsAdmin();
-      if (data && data.length > 0) channels = data;
+      if (Array.isArray(data)) channels = data;
     } catch(e) { console.log('Supabase channels not available'); }
   }
   renderChannels();
 }
 
 function getProductName(pid) {
-  const p = products.find(pr => String(pr.id) === String(pid));
-  return p ? `#${p.id} ${p.name}` : `#${pid}`;
+  const p = shopProducts().find(pr => String(pr.id) === String(pid));
+  return escapeHtml(p?.name || String(pid));
 }
 
 function getProductCat(pid) {
-  const p = products.find(pr => String(pr.id) === String(pid));
+  const p = shopProducts().find(pr => String(pr.id) === String(pid));
   if (!p) return '';
-  const map = { airfryer: 'Air Fryer', airfryeroven: 'Air Fryer Oven', toaster: 'Toaster' };
+  const map = shopCategories;
   return map[p.category] || p.category;
 }
 
@@ -428,9 +441,9 @@ function renderChannels() {
         </span>
       </td>
       <td>
-        <a href="${escapeHtml(c.channel_url)}" target="_blank" style="font-size:0.8rem;max-width:220px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--tomato-700);">${escapeHtml(c.channel_url)}</a>
+        <a href="${escapeHtml(c.channel_url).replaceAll('"','&quot;')}" target="_blank" rel="noopener noreferrer" style="font-size:0.8rem;max-width:220px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--tomato-700);">${escapeHtml(c.channel_url)}</a>
       </td>
-      <td style="font-weight:700;color:var(--tomato-700);">${escapeHtml(c.channel_price)}</td>
+      <td style="font-weight:700;color:var(--tomato-700);">${escapeHtml(c.channel_price || "—")}</td>
       <td>${c.display_order || 1}</td>
       <td><span class="badge ${c.is_active ? 'badge-active' : 'badge-inactive'}">${c.is_active ? '启用' : '停用'}</span></td>
       <td>
@@ -444,6 +457,7 @@ function renderChannels() {
 }
 
 function openAddModal() {
+  document.getElementById('chProductId').value = document.getElementById('filterProduct').value;
   editingId = null;
   document.getElementById('modalTitle').textContent = '添加购买渠道';
   document.getElementById('channelId').value = '';
@@ -488,6 +502,7 @@ async function saveChannel(e) {
     is_active: document.getElementById('chActive').value === 'true'
   };
 
+  if (!/^https:\/\//i.test(channel.channel_url)) { showToast('请填写 HTTPS 购买链接'); return; }
   if (!channel.channel_name) { showToast('请选择平台'); return; }
   if (editingId) { channel.id = editingId; }
 
